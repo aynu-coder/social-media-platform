@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+:root {
+  --background: #FDF7F4;
+  --surface: #FFFFFF;
+  --surface-muted: #F7EAEF;
+  --foreground: #1B1517;
+  --muted: #6C5A60;
+  --border: #ECD9E0;
+  --primary: #D1386C;
+  --primary-hover: #B42B5A;
+  --sage: #2E6F5E;
+  --header-bg: #141112;
+  --header-fg: #FAF6F2;
+  --story-gradient: linear-gradient(135deg, #F58529 0%, #DD2A7B 50%, #8134AF 100%);
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--background);
+    color: var(--foreground);
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Fraunces', Georgia, serif;
+    text-wrap: balance;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.bg-theme-canvas {
+  background-color: var(--background);
+}
+
+.bg-theme-muted {
+  background-color: var(--surface-muted);
+}
+
+.bg-theme-primary {
+  background-color: var(--primary);
+}
+
+.bg-theme-primary:hover {
+  background-color: var(--primary-hover);
+}
+
+.text-theme-primary {
+  color: var(--primary);
+}
+
+.border-theme {
+  border-color: var(--border);
+}
+
+.border-theme-primary {
+  border-color: var(--primary);
+}
+
+.bg-header-dark {
+  background-color: var(--header-bg);
+  color: var(--header-fg);
+}
+
+.story-ring {
+  background: var(--story-gradient);
+  padding: 2.5px;
+  border-radius: 9999px;
+}
+
+.bg-story-gradient {
+  background: var(--story-gradient);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
