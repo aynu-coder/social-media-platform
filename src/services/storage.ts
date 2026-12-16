@@ -1,7 +1,10 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { db } from '../db/index.ts';
+import { uploadedAssets } from '../db/schema.ts';
 import { UPLOADS_DIR } from '../utils/security.ts';
 
 const SAFE_UPLOAD_FILENAME_RE = /^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/;
@@ -125,14 +128,12 @@ export async function uploadImageAsset(file: {
     return `/uploads/${filename}`;
   }
 
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-  }
-  const dest = path.resolve(UPLOADS_DIR, filename);
-  if (!dest.startsWith(UPLOADS_DIR + path.sep)) {
-    throw new Error('Invalid upload destination.');
-  }
-  await fs.promises.writeFile(dest, file.buffer);
+  // Persist directly in PostgreSQL so serverless platforms like Vercel work with only DATABASE_URL
+  await db.insert(uploadedAssets).values({
+    filename,
+    contentType: checked.contentType,
+    dataBase64: file.buffer.toString('base64'),
+  });
   return `/uploads/${filename}`;
 }
 
@@ -171,6 +172,26 @@ export async function readUploadedAsset(
     }
   }
 
+  try {
+    const [row] = await db
+      .select({
+        contentType: uploadedAssets.contentType,
+        dataBase64: uploadedAssets.dataBase64,
+      })
+      .from(uploadedAssets)
+      .where(eq(uploadedAssets.filename, filename))
+      .limit(1);
+
+    if (row) {
+      return {
+        buffer: Buffer.from(row.dataBase64, 'base64'),
+        contentType: row.contentType || contentType,
+      };
+    }
+  } catch (err) {
+    console.error('Database upload read error:', err);
+  }
+
   const localPath = path.resolve(UPLOADS_DIR, filename);
   if (!localPath.startsWith(UPLOADS_DIR + path.sep)) {
     return null;
@@ -199,6 +220,12 @@ export async function deleteUploadedAsset(publicPath: string | null | undefined)
     } catch (err) {
       console.error('Failed to remove S3 upload:', err);
     }
+  }
+
+  try {
+    await db.delete(uploadedAssets).where(eq(uploadedAssets.filename, filename));
+  } catch (err) {
+    console.error('Failed to remove database upload:', err);
   }
 
   const localPath = path.resolve(UPLOADS_DIR, filename);

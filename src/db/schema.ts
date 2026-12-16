@@ -251,3 +251,11 @@ export const eventRsvps = pgTable(
   },
   (table) => [uniqueIndex('event_rsvps_pair_idx').on(table.eventId, table.userId)]
 );
+
+export const uploadedAssets = pgTable('uploaded_assets', {
+  id: serial('id').primaryKey(),
+  filename: text('filename').notNull().unique(),
+  contentType: text('content_type').notNull(),
+  dataBase64: text('data_base64').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
