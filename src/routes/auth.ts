@@ -7,7 +7,8 @@ import { getOrCreateUser } from '../db/users.ts';
 import { ensureSeededOnce } from '../db/seed.ts';
 import { requireAuth, type AuthRequest } from '../middleware/auth.ts';
 import { uploadImage } from '../middleware/upload.ts';
-import { isSafeUrl, safeUnlinkUpload, slugify } from '../utils/security.ts';
+import { isSafeUrl, slugify } from '../utils/security.ts';
+import { deleteUploadedAsset, uploadImageAsset } from '../services/storage.ts';
 
 const router = Router();
 
@@ -153,8 +154,9 @@ router.put('/me', requireAuth, uploadImage.single('avatar'), async (req: AuthReq
     }
 
     if (req.file) {
-      safeUnlinkUpload(currentUser.avatarUrl);
-      updates.avatarUrl = `/uploads/${req.file.filename}`;
+      const uploadedUrl = await uploadImageAsset(req.file);
+      await deleteUploadedAsset(currentUser.avatarUrl);
+      updates.avatarUrl = uploadedUrl;
     }
 
     const [updated] = await db
@@ -240,8 +242,9 @@ router.post('/verify', requireAuth, uploadImage.single('proof'), async (req: Aut
         return;
       }
       if (req.file) {
-        safeUnlinkUpload(currentUser.verificationProofUrl);
-        updates.verificationProofUrl = `/uploads/${req.file.filename}`;
+        const uploadedUrl = await uploadImageAsset(req.file);
+        await deleteUploadedAsset(currentUser.verificationProofUrl);
+        updates.verificationProofUrl = uploadedUrl;
       }
       updates.verificationStatus = 'pending';
       updates.verificationNote = note || 'Photo verification submitted for steward review';

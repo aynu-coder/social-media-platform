@@ -145,7 +145,7 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
         </div>
         <div className="lg:col-span-5 min-h-[200px]">
           <img
-            src="/src/assets/images/marketplace_ceramics_studio_1797075502899.jpg"
+            src="/images/marketplace_ceramics_studio_1797075502899.jpg"
             alt="Artisanal ceramic tableware crafted by a women-owned small business"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"

@@ -46,7 +46,7 @@ const INTERACTIVE_SPACES = [
     title: 'Community & Safe Spaces',
     summary: 'Share stories, ask questions, and post anonymously when needed.',
     highlight: 'Ideas · Growth · Big Dreams',
-    image: '/src/assets/images/hero_women_community_1797075505216.jpg',
+    image: '/images/hero_women_community_1797075505216.jpg',
     icon: MessageSquareHeart,
   },
   {
@@ -56,7 +56,7 @@ const INTERACTIVE_SPACES = [
     title: 'Jobs, Grants & Internships',
     summary: 'Save remote roles, scholarships, and freelance leads in one place.',
     highlight: 'Apply direct · Save tracker',
-    image: '/src/assets/images/kora_tech_collab_1797084831652.jpg',
+    image: '/images/kora_tech_collab_1797084831652.jpg',
     icon: Briefcase,
   },
   {
@@ -66,7 +66,7 @@ const INTERACTIVE_SPACES = [
     title: 'Give & Get Peer Help',
     summary: 'Ask for guidance, offer skills, or match with a woman mentor.',
     highlight: '1-on-1 matching · Skill swap',
-    image: '/src/assets/images/atelier_pitch_coaching_1797084833558.jpg',
+    image: '/images/atelier_pitch_coaching_1797084833558.jpg',
     icon: HandHeart,
   },
   {
@@ -76,7 +76,7 @@ const INTERACTIVE_SPACES = [
     title: 'Women-Owned Shops',
     summary: 'Promote your business, find clients, and team up with makers.',
     highlight: 'Small brands · Collaborations',
-    image: '/src/assets/images/marketplace_ceramics_studio_1797075502899.jpg',
+    image: '/images/marketplace_ceramics_studio_1797075502899.jpg',
     icon: ShoppingBag,
   },
   {
@@ -86,7 +86,7 @@ const INTERACTIVE_SPACES = [
     title: 'Study Groups & CV Prep',
     summary: 'Join free tech circles, interview practice, and skill cohorts.',
     highlight: 'Free guides · Live pods',
-    image: '/src/assets/images/university_study_sprint_1797084832212.jpg',
+    image: '/images/university_study_sprint_1797084832212.jpg',
     icon: GraduationCap,
   },
   {
@@ -96,7 +96,7 @@ const INTERACTIVE_SPACES = [
     title: 'Workshops & Meetups',
     summary: 'RSVP to online talks, university chapters, and networking hours.',
     highlight: 'Live workshops · Campus circles',
-    image: '/src/assets/images/community_workshop_event_1797075503550.jpg',
+    image: '/images/community_workshop_event_1797075503550.jpg',
     icon: Calendar,
   },
 ];
@@ -233,9 +233,10 @@ export const RegisterWelcomeView: React.FC<RegisterWelcomeViewProps> = ({
                 <Heart className="w-4 h-4 text-[#F472B6]" />
               </div>
 
-              <div className="flex items-center gap-3.5 overflow-x-auto pb-1" role="tablist" aria-label="Explore spaces">
+              <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Explore spaces">
                 {INTERACTIVE_SPACES.map((space, idx) => {
                   const active = idx === previewSpaceIdx;
+                  const SpaceIcon = space.icon;
                   return (
                     <button
                       key={space.id}
@@ -243,28 +244,14 @@ export const RegisterWelcomeView: React.FC<RegisterWelcomeViewProps> = ({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setPreviewSpaceIdx(idx)}
-                      className="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group"
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-story-gradient text-white shadow-xs'
+                          : 'border border-white/15 bg-white/8 text-white/80 hover:bg-white/15 hover:text-white'
+                      }`}
                     >
-                      <div
-                        className={`rounded-full transition-transform ${
-                          active
-                            ? 'story-ring scale-105'
-                            : 'p-[2px] border border-white/25 group-hover:border-white/55'
-                        }`}
-                      >
-                        <img
-                          src={space.image}
-                          alt={space.label}
-                          className="w-12 h-12 rounded-full object-cover border-2 border-[#141112]"
-                        />
-                      </div>
-                      <span
-                        className={`text-[11px] font-medium whitespace-nowrap ${
-                          active ? 'text-[#F4B6C2] font-semibold' : 'text-white/75'
-                        }`}
-                      >
-                        {space.label}
-                      </span>
+                      <SpaceIcon className="w-3.5 h-3.5" />
+                      <span>{space.label}</span>
                     </button>
                   );
                 })}

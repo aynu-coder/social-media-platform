@@ -15,7 +15,11 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
 export function safeExternalHref(url: string | null | undefined): string | null {
   if (!url) return null;
   const trimmed = url.trim();
-  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/src/assets/images/')) {
+  if (
+    trimmed.startsWith('/uploads/') ||
+    trimmed.startsWith('/images/') ||
+    trimmed.startsWith('/src/assets/images/')
+  ) {
     return trimmed;
   }
   try {

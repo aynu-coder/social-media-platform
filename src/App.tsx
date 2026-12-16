@@ -8,7 +8,12 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import type { CurrentUser, PillarTab, ThemeColorId } from './types';
-import { auth, logOut, signInWithGoogle } from './lib/firebase';
+import {
+  auth,
+  completeGoogleRedirectSignIn,
+  logOut,
+  signInWithGoogle,
+} from './lib/firebase';
 import { apiFetch } from './lib/api';
 import { applyThemePalette, THEME_PALETTES } from './lib/themes';
 import { DesktopPillarRail, Navbar } from './components/Navbar';
@@ -69,14 +74,20 @@ export function App() {
           setGuestBrowseMode(false);
         }
       } else {
+        const errData = await res.json().catch(() => ({}));
+        setAuthError(
+          errData.error || `Could not load your profile (${res.status}).`
+        );
         setUser(null);
       }
     } catch {
+      setAuthError('Network error while connecting to the server.');
       setUser(null);
     }
   };
 
   useEffect(() => {
+    completeGoogleRedirectSignIn().catch(() => null);
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
         await loadCurrentUser();
@@ -111,14 +122,21 @@ export function App() {
   const handleSignIn = async () => {
     setAuthError(null);
     try {
-      await signInWithGoogle();
-      await loadCurrentUser();
-      setGuestBrowseMode(false);
-    } catch (err) {
+      const result = await signInWithGoogle();
+      if (result) {
+        await loadCurrentUser();
+        setGuestBrowseMode(false);
+      }
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
       const message =
-        err instanceof Error && err.message.includes('popup-closed')
-          ? 'Sign-in window closed.'
-          : 'Google Sign-In failed. Please try again.';
+        code === 'auth/popup-closed-by-user'
+          ? 'Sign-in window closed before completing.'
+          : code === 'auth/unauthorized-domain'
+            ? `This domain (${window.location.hostname}) must be added to Firebase Authorized Domains to allow Google Sign-In.`
+            : code === 'auth/network-request-failed'
+              ? 'Network error reaching Google Sign-In.'
+              : `Google Sign-In failed${code ? ` (${code})` : ''}. Please try again.`;
       setAuthError(message);
     }
   };

@@ -141,7 +141,7 @@ export const EventsView: React.FC<EventsViewProps> = ({ user, onRequireSignIn })
         </div>
         <div className="lg:col-span-5 min-h-[200px]">
           <img
-            src="/src/assets/images/community_workshop_event_1797075503550.jpg"
+            src="/images/community_workshop_event_1797075503550.jpg"
             alt="Women leading a live community workshop in a sunlit studio"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"

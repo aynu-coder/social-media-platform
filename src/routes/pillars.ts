@@ -18,7 +18,8 @@ import { getOrCreateUser } from '../db/users.ts';
 import { ensureSeededOnce } from '../db/seed.ts';
 import { optionalAuth, requireAuth, type AuthRequest } from '../middleware/auth.ts';
 import { uploadImage } from '../middleware/upload.ts';
-import { isSafeUrl, safeUnlinkUpload } from '../utils/security.ts';
+import { isSafeUrl } from '../utils/security.ts';
+import { deleteUploadedAsset, uploadImageAsset } from '../services/storage.ts';
 
 const router = Router();
 
@@ -385,7 +386,7 @@ router.post('/marketplace', requireAuth, uploadImage.single('image'), async (req
       return;
     }
 
-    const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
+    const imageUrl = req.file ? await uploadImageAsset(req.file) : null;
     const [created] = await db
       .insert(marketplaceListings)
       .values({ ...parsed.data, ownerId: me.id, imageUrl })
@@ -432,7 +433,7 @@ router.delete('/marketplace/:id', requireAuth, async (req: AuthRequest, res) => 
       return;
     }
 
-    safeUnlinkUpload(existing.imageUrl);
+    await deleteUploadedAsset(existing.imageUrl);
     await db.delete(marketplaceListings).where(eq(marketplaceListings.id, listingId));
     res.json({ deleted: true });
   } catch (error) {

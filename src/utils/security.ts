@@ -5,7 +5,11 @@ export function isSafeUrl(url: string | null | undefined): boolean {
   if (!url) return true;
   const trimmed = url.trim();
   if (!trimmed) return true;
-  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/src/assets/images/')) {
+  if (
+    trimmed.startsWith('/uploads/') ||
+    trimmed.startsWith('/images/') ||
+    trimmed.startsWith('/src/assets/images/')
+  ) {
     return !trimmed.includes('..');
   }
   try {

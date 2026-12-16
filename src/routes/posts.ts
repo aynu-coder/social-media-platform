@@ -16,7 +16,7 @@ import { ensureSeededOnce } from '../db/seed.ts';
 import { optionalAuth, requireAuth, type AuthRequest } from '../middleware/auth.ts';
 import { uploadImage } from '../middleware/upload.ts';
 import { rankFeedPosts, type RankablePost, type ViewerRankingContext } from '../services/ranking.ts';
-import { safeUnlinkUpload } from '../utils/security.ts';
+import { deleteUploadedAsset, uploadImageAsset } from '../services/storage.ts';
 
 const router = Router();
 
@@ -352,7 +352,7 @@ router.post('/', requireAuth, uploadImage.single('image'), async (req: AuthReque
       }
     }
 
-    const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
+    const imageUrl = req.file ? await uploadImageAsset(req.file) : null;
 
     const [created] = await db
       .insert(posts)
@@ -446,10 +446,11 @@ router.put('/:id', requireAuth, uploadImage.single('image'), async (req: AuthReq
 
     const shouldRemoveImage = data.removeImage === true || data.removeImage === 'true';
     if (req.file) {
-      safeUnlinkUpload(existing.imageUrl);
-      updates.imageUrl = `/uploads/${req.file.filename}`;
+      const uploadedUrl = await uploadImageAsset(req.file);
+      await deleteUploadedAsset(existing.imageUrl);
+      updates.imageUrl = uploadedUrl;
     } else if (shouldRemoveImage && existing.imageUrl) {
-      safeUnlinkUpload(existing.imageUrl);
+      await deleteUploadedAsset(existing.imageUrl);
       updates.imageUrl = null;
     }
 
@@ -515,7 +516,7 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
       return;
     }
 
-    safeUnlinkUpload(existing.imageUrl);
+    await deleteUploadedAsset(existing.imageUrl);
     await db.delete(posts).where(eq(posts.id, postId));
     res.json({ deleted: true });
   } catch (error) {
