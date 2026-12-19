@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Briefcase,
   Calendar,
   Camera,
   CheckCircle2,
+  Eye,
+  EyeOff,
   GraduationCap,
   HandHeart,
   Heart,
@@ -20,6 +22,7 @@ import { apiFetch } from '../lib/api';
 interface RegisterWelcomeViewProps {
   user: CurrentUser | null;
   onStartGoogleSignIn: () => void;
+  onEmailAuthSuccess: (loggedInUser: CurrentUser) => void;
   onCompletedRegistration: (updated: CurrentUser) => void;
   onEnterAsGuest: () => void;
 }
@@ -104,12 +107,22 @@ const INTERACTIVE_SPACES = [
 export const RegisterWelcomeView: React.FC<RegisterWelcomeViewProps> = ({
   user,
   onStartGoogleSignIn,
+  onEmailAuthSuccess,
   onCompletedRegistration,
   onEnterAsGuest,
 }) => {
   const [previewSpaceIdx, setPreviewSpaceIdx] = useState(0);
 
-  // Step 2 registration state (when Google signed-in, onboarding incomplete)
+  // Step 1 email/password auth state
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authFormError, setAuthFormError] = useState<string | null>(null);
+
+  // Step 2 registration state (when signed-in, onboarding incomplete)
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [username, setUsername] = useState(user?.username || '');
   const [headline, setHeadline] = useState(user?.headline || '');
@@ -129,8 +142,54 @@ export const RegisterWelcomeView: React.FC<RegisterWelcomeViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!user) return;
+    setFullName(user.fullName || '');
+    setUsername(user.username || '');
+    setHeadline(user.headline || '');
+    setLocation(user.location || '');
+    if (user.anonymousAlias) setAnonymousAlias(user.anonymousAlias);
+    if (user.interests && user.interests.length > 0) setSelectedInterests(user.interests);
+    if (user.skills && user.skills.length > 0) setSkillsInput(user.skills.join(', '));
+  }, [user]);
+
   const activeSpace = INTERACTIVE_SPACES[previewSpaceIdx];
   const ActiveIcon = activeSpace.icon;
+
+  const handleEmailAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthFormError(null);
+    setAuthSubmitting(true);
+    try {
+      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const payload =
+        authMode === 'register'
+          ? {
+              fullName: authName.trim(),
+              email: authEmail.trim(),
+              password: authPassword,
+            }
+          : {
+              email: authEmail.trim(),
+              password: authPassword,
+            };
+
+      const res = await apiFetch(endpoint, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not complete sign in. Please try again.');
+      }
+      setAuthPassword('');
+      onEmailAuthSuccess(data.user as CurrentUser);
+    } catch (err) {
+      setAuthFormError(err instanceof Error ? err.message : 'Unable to connect right now.');
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
 
   const toggleInterest = (topic: string) => {
     setSelectedInterests((prev) =>
@@ -233,7 +292,7 @@ export const RegisterWelcomeView: React.FC<RegisterWelcomeViewProps> = ({
                 <Heart className="w-4 h-4 text-[#F472B6]" />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Explore spaces">
+              <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Explore spaces">
                 {INTERACTIVE_SPACES.map((space, idx) => {
                   const active = idx === previewSpaceIdx;
                   const SpaceIcon = space.icon;
@@ -244,13 +303,13 @@ export const RegisterWelcomeView: React.FC<RegisterWelcomeViewProps> = ({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setPreviewSpaceIdx(idx)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                         active
                           ? 'bg-story-gradient text-white shadow-xs'
                           : 'border border-white/15 bg-white/8 text-white/80 hover:bg-white/15 hover:text-white'
                       }`}
                     >
-                      <SpaceIcon className="w-3.5 h-3.5" />
+                      <SpaceIcon className="w-3.5 h-3.5 shrink-0" />
                       <span>{space.label}</span>
                     </button>
                   );
@@ -289,61 +348,194 @@ export const RegisterWelcomeView: React.FC<RegisterWelcomeViewProps> = ({
         <div className="lg:col-span-6">
           <div className="bg-white border border-theme rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
             {!user ? (
-              <>
+              <div className="space-y-5">
                 <div className="space-y-1.5">
                   <div className="text-xs font-semibold uppercase tracking-wider text-theme-primary">
-                    Step 1 of 2 · Join
+                    {authMode === 'register' ? 'Step 1 of 2 · Create Account' : 'Welcome Back'}
                   </div>
                   <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#1B1517]">
-                    Register to enter
+                    {authMode === 'register' ? 'Register to enter' : 'Sign in to HerCircle'}
                   </h2>
                   <p className="text-sm text-[#6C5A60]">
-                    Sign in with Google first, then pick a quick women-only check.
+                    Works in every browser and phone — use your email or Google.
                   </p>
                 </div>
 
-                {/* Simple 3-way check summary */}
-                <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
-                  <div className="p-3.5 rounded-2xl bg-[#FDF7F4] border border-theme space-y-1">
-                    <KeyRound className="w-4 h-4 text-theme-primary" />
-                    <div className="font-semibold text-[#1B1517]">Invite Code</div>
-                    <div className="text-[#6C5A60]">Starter: HERCIRCLE-2026</div>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-[#FDF7F4] border border-theme space-y-1">
-                    <MailCheck className="w-4 h-4 text-theme-primary" />
-                    <div className="font-semibold text-[#1B1517]">Uni / Link</div>
-                    <div className="text-[#6C5A60]">Campus email or profile</div>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-[#FDF7F4] border border-theme space-y-1">
-                    <Camera className="w-4 h-4 text-theme-primary" />
-                    <div className="font-semibold text-[#1B1517]">Photo Check</div>
-                    <div className="text-[#6C5A60]">Private steward review</div>
-                  </div>
-                </div>
-
-                <div className="space-y-3 pt-1">
+                {/* Register / Sign In Toggle */}
+                <div
+                  className="grid grid-cols-2 p-1 rounded-xl bg-[#FDF7F4] border border-theme"
+                  role="tablist"
+                  aria-label="Account mode"
+                >
                   <button
                     type="button"
-                    onClick={onStartGoogleSignIn}
-                    className="w-full py-3.5 px-5 rounded-xl bg-story-gradient text-white text-sm font-semibold transition-opacity hover:opacity-95 cursor-pointer flex items-center justify-center gap-2 min-h-[48px] shadow-sm"
+                    role="tab"
+                    aria-selected={authMode === 'register'}
+                    onClick={() => {
+                      setAuthMode('register');
+                      setAuthFormError(null);
+                    }}
+                    className={`py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      authMode === 'register'
+                        ? 'bg-[#141112] text-white shadow-xs'
+                        : 'text-[#6C5A60] hover:text-[#1B1517]'
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === 'login'}
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthFormError(null);
+                    }}
+                    className={`py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      authMode === 'login'
+                        ? 'bg-[#141112] text-white shadow-xs'
+                        : 'text-[#6C5A60] hover:text-[#1B1517]'
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                </div>
+
+                {/* Email & Password Form (works across all browsers & Vercel) */}
+                <form onSubmit={handleEmailAuthSubmit} className="space-y-3.5">
+                  {authFormError && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl bg-[#FDF2F2] border border-[#F5C2C0] text-xs text-[#B42318]"
+                    >
+                      {authFormError}
+                    </div>
+                  )}
+
+                  {authMode === 'register' && (
+                    <div>
+                      <label htmlFor="auth-full-name" className="block text-xs font-semibold text-[#1B1517]">
+                        Full Name
+                      </label>
+                      <input
+                        id="auth-full-name"
+                        type="text"
+                        required
+                        minLength={2}
+                        autoComplete="name"
+                        placeholder="e.g. Maya Kapoor"
+                        value={authName}
+                        onChange={(e) => setAuthName(e.target.value)}
+                        className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-theme bg-[#FDF7F4] text-sm text-[#1B1517] focus:outline-none focus:border-theme-primary"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label htmlFor="auth-email" className="block text-xs font-semibold text-[#1B1517]">
+                      Email Address
+                    </label>
+                    <input
+                      id="auth-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-theme bg-[#FDF7F4] text-sm text-[#1B1517] focus:outline-none focus:border-theme-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="auth-password" className="block text-xs font-semibold text-[#1B1517]">
+                      Password
+                    </label>
+                    <div className="relative mt-1">
+                      <input
+                        id="auth-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={authMode === 'register' ? 8 : 1}
+                        autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                        placeholder={authMode === 'register' ? 'At least 8 characters' : 'Enter your password'}
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-theme bg-[#FDF7F4] text-sm text-[#1B1517] focus:outline-none focus:border-theme-primary"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#6C5A60] hover:text-[#1B1517] cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting}
+                    className="w-full py-3 px-5 rounded-xl bg-story-gradient disabled:opacity-60 text-white text-sm font-semibold transition-opacity hover:opacity-95 cursor-pointer flex items-center justify-center gap-2 min-h-[48px] shadow-sm"
                   >
                     <Sparkles className="w-4 h-4" />
-                    Continue with Google
+                    {authSubmitting
+                      ? authMode === 'register'
+                        ? 'Creating account...'
+                        : 'Signing in...'
+                      : authMode === 'register'
+                        ? 'Create Account & Continue'
+                        : 'Sign In'}
                   </button>
-                  <p className="text-xs text-center text-[#6C5A60]">
-                    Already registered? Google takes you straight to your feed.
-                  </p>
-                  <div className="pt-3 border-t border-theme text-center">
-                    <button
-                      type="button"
-                      onClick={onEnterAsGuest}
-                      className="text-xs font-semibold text-[#6C5A60] hover:text-theme-primary underline cursor-pointer"
-                    >
-                      Preview public jobs & study groups first
-                    </button>
-                  </div>
+                </form>
+
+                <div className="relative flex items-center">
+                  <div className="flex-1 border-t border-theme" />
+                  <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#6C5A60]">
+                    or
+                  </span>
+                  <div className="flex-1 border-t border-theme" />
                 </div>
-              </>
+
+                <button
+                  type="button"
+                  onClick={onStartGoogleSignIn}
+                  className="w-full py-3 px-5 rounded-xl border border-theme bg-white hover:bg-[#FDF7F4] text-[#1B1517] text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 min-h-[46px]"
+                >
+                  Continue with Google
+                </button>
+
+                {authMode === 'register' && (
+                  <div className="grid sm:grid-cols-3 gap-2 text-[11px] pt-1">
+                    <div className="p-2.5 rounded-xl bg-[#FDF7F4] border border-theme">
+                      <KeyRound className="w-3.5 h-3.5 text-theme-primary mb-1" />
+                      <div className="font-semibold text-[#1B1517]">Invite Code</div>
+                      <div className="text-[#6C5A60]">HERCIRCLE-2026</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[#FDF7F4] border border-theme">
+                      <MailCheck className="w-3.5 h-3.5 text-theme-primary mb-1" />
+                      <div className="font-semibold text-[#1B1517]">Uni / Link</div>
+                      <div className="text-[#6C5A60]">Campus or profile</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[#FDF7F4] border border-theme">
+                      <Camera className="w-3.5 h-3.5 text-theme-primary mb-1" />
+                      <div className="font-semibold text-[#1B1517]">Photo Check</div>
+                      <div className="text-[#6C5A60]">Steward review</div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-2 border-t border-theme text-center">
+                  <button
+                    type="button"
+                    onClick={onEnterAsGuest}
+                    className="text-xs font-semibold text-[#6C5A60] hover:text-theme-primary underline cursor-pointer"
+                  >
+                    Preview public jobs & study groups first
+                  </button>
+                </div>
+              </div>
             ) : (
               <form onSubmit={handleCompleteRegistration} className="space-y-4">
                 <div>

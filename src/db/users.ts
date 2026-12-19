@@ -12,12 +12,15 @@ export async function getOrCreateUser(
   try {
     const existing = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
     if (existing.length > 0) {
-      const [updated] = await db
-        .update(users)
-        .set({ email })
-        .where(eq(users.uid, uid))
-        .returning();
-      return updated;
+      if (email && email !== existing[0].email) {
+        const [updated] = await db
+          .update(users)
+          .set({ email })
+          .where(eq(users.uid, uid))
+          .returning();
+        return updated;
+      }
+      return existing[0];
     }
 
     const baseName = displayName?.trim() || email.split('@')[0] || 'Member';

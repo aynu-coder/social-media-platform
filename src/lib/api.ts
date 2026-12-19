@@ -6,10 +6,11 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
     return authFetch(input, init);
   }
   const headers = new Headers(init.headers);
+  headers.set('X-Requested-With', 'HerCircle');
   if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(input, { ...init, headers });
+  return fetch(input, { ...init, headers, credentials: 'include' });
 }
 
 export function safeExternalHref(url: string | null | undefined): string | null {

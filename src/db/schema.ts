@@ -27,6 +27,7 @@ export const users = pgTable('users', {
   verificationNote: text('verification_note').notNull().default(''),
   verificationProofUrl: text('verification_proof_url').notNull().default(''),
   inviteCode: text('invite_code').notNull().default(''),
+  passwordHash: text('password_hash'),
   onboardingComplete: boolean('onboarding_complete').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
@@ -257,5 +258,15 @@ export const uploadedAssets = pgTable('uploaded_assets', {
   filename: text('filename').notNull().unique(),
   contentType: text('content_type').notNull(),
   dataBase64: text('data_base64').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const userSessions = pgTable('user_sessions', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

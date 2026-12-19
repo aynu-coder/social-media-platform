@@ -11,6 +11,7 @@ import type { CurrentUser, PillarTab, ThemeColorId } from './types';
 import {
   auth,
   completeGoogleRedirectSignIn,
+  formatFirebaseAuthError,
   logOut,
   signInWithGoogle,
 } from './lib/firebase';
@@ -55,24 +56,35 @@ export function App() {
     applyThemePalette(themeColor);
   }, [themeColor]);
 
-  const loadCurrentUser = async () => {
+  const applyLoadedUser = (loadedUser: CurrentUser) => {
+    setUser(loadedUser);
+    setAuthError(null);
+    if (loadedUser?.themeColor && loadedUser.themeColor in THEME_PALETTES) {
+      setThemeColor(loadedUser.themeColor);
+      try {
+        localStorage.setItem('hercircle_theme', loadedUser.themeColor);
+      } catch {
+        // ignore
+      }
+    }
+    if (loadedUser?.onboardingComplete) {
+      setGuestBrowseMode(false);
+    }
+  };
+
+  const loadCurrentUser = async (silentOnUnauthorized = false) => {
     try {
-      const res = await apiFetch('/api/auth/me');
+      const endpoint = silentOnUnauthorized ? '/api/auth/session' : '/api/auth/me';
+      const res = await apiFetch(endpoint);
       if (res.ok) {
         const data = await res.json();
-        const loadedUser = data.user as CurrentUser;
-        setUser(loadedUser);
-        if (loadedUser?.themeColor && loadedUser.themeColor in THEME_PALETTES) {
-          setThemeColor(loadedUser.themeColor);
-          try {
-            localStorage.setItem('hercircle_theme', loadedUser.themeColor);
-          } catch {
-            // ignore
-          }
+        if (data.user) {
+          applyLoadedUser(data.user as CurrentUser);
+        } else {
+          setUser(null);
         }
-        if (loadedUser?.onboardingComplete) {
-          setGuestBrowseMode(false);
-        }
+      } else if (res.status === 401 && silentOnUnauthorized) {
+        setUser(null);
       } else {
         const errData = await res.json().catch(() => ({}));
         setAuthError(
@@ -81,22 +93,35 @@ export function App() {
         setUser(null);
       }
     } catch {
-      setAuthError('Network error while connecting to the server.');
+      if (!silentOnUnauthorized) {
+        setAuthError('Network error while connecting to the server.');
+      }
       setUser(null);
     }
   };
 
   useEffect(() => {
-    completeGoogleRedirectSignIn().catch(() => null);
+    let active = true;
+    completeGoogleRedirectSignIn()
+      .then(({ error }) => {
+        if (active && error) setAuthError(error);
+      })
+      .catch(() => null);
+
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!active) return;
       if (fbUser) {
-        await loadCurrentUser();
+        await loadCurrentUser(false);
       } else {
-        setUser(null);
+        // Check for an active Email/Password PostgreSQL session cookie
+        await loadCurrentUser(true);
       }
-      setAuthLoading(false);
+      if (active) setAuthLoading(false);
     });
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const handleChangeThemeColor = async (nextColor: ThemeColorId) => {
@@ -124,26 +149,27 @@ export function App() {
     try {
       const result = await signInWithGoogle();
       if (result) {
-        await loadCurrentUser();
+        await loadCurrentUser(false);
         setGuestBrowseMode(false);
       }
     } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
-      const message =
-        code === 'auth/popup-closed-by-user'
-          ? 'Sign-in window closed before completing.'
-          : code === 'auth/unauthorized-domain'
-            ? `This domain (${window.location.hostname}) must be added to Firebase Authorized Domains to allow Google Sign-In.`
-            : code === 'auth/network-request-failed'
-              ? 'Network error reaching Google Sign-In.'
-              : `Google Sign-In failed${code ? ` (${code})` : ''}. Please try again.`;
-      setAuthError(message);
+      setAuthError(formatFirebaseAuthError(err));
     }
   };
 
   const handleSignOut = async () => {
-    await logOut();
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore network error during logout cleanup
+    }
+    try {
+      await logOut();
+    } catch {
+      // ignore if signed in via email/password only
+    }
     setUser(null);
+    setAuthError(null);
     setGuestBrowseMode(false);
     setActiveTab('community');
   };
@@ -208,8 +234,14 @@ export function App() {
           <RegisterWelcomeView
             user={user}
             onStartGoogleSignIn={handleSignIn}
+            onEmailAuthSuccess={(loggedInUser) => {
+              applyLoadedUser(loggedInUser);
+              if (loggedInUser.onboardingComplete) {
+                setActiveTab('community');
+              }
+            }}
             onCompletedRegistration={(updated) => {
-              setUser(updated);
+              applyLoadedUser(updated);
               setGuestBrowseMode(false);
               setActiveTab('community');
             }}
